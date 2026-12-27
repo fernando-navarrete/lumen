@@ -2,7 +2,7 @@ name: lumen
 description: "GOG library manager, downloader and Proton launcher for Linux."
 repository: https://github.com/fernando-navarrete/lumen
 publish_to: "none"
-version: 1.6.0
+version: 1.6.1
 
 environment:
   sdk: ^3.12.2
@@ -21,7 +21,7 @@ dependencies:
   gogdl_flutter:
     git:
       url: https://github.com/fernando-navarrete/gogdl_flutter.git
-      ref: v1.5.2
+      ref: v1.5.3
 
 dev_dependencies:
   flutter_test:

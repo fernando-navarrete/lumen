@@ -23,11 +23,15 @@
 #                bridge-lock, scan and scan-gate, weekly, so an advisory published after a dependency landed is
 #                noticed. A second schedule with SCHEDULE=renovate runs only renovate. Any other schedule runs nothing.
 #   renovate:    only on the SCHEDULE=renovate schedule. Opens one grouped minor/patch dependency MR per renovate.json.
-#                RENOVATE_TOKEN (a masked project access token with api + write_repository, role Developer),
+#                RENOVATE_TOKEN (the masked token of the shared bot, with api + write_repository, role Developer),
 #                GITHUB_COM_TOKEN (a no-permission fine-grained GitHub token, for release lookups) and
 #                CI_IMAGES_REGISTRY_TOKEN (read_registry on infra/ci-images, for the CI image's digests) are protected
 #                variables scoped to the `renovate` environment, so no other job sees them. Renovate exits 0 even when it
-#                gives up on the repository, so the job also fails on "Temporary error" or an error result in its log.
+#                gives up on the repository, so the job also fails on "Temporary error" or an error result in its log, and
+#                unless that log says "result": "done". RENOVATE_TOKEN and CI_IMAGES_REGISTRY_TOKEN are the gogdl group's
+#                variables: gogdl-lib and gogdl_flutter run as the same `renovate-bot` user. The pipeline schedule (Monday
+#                05:00, America/Mexico_City) must fall inside `schedule` in renovate.json, or no update MR is opened.
+#   renovate-config: only on MRs that change renovate.json. Validates it with the renovate job's image.
 #   package:     tool/build_appimage.sh in the CI image: Lumen-<version>-x86_64.AppImage, its .sha256 and its .zsync, kept as
 #                artifacts. The AppImage embeds update information pointing at the latest GitHub release's .zsync.
 #                Automatic on `v*` tags, manual on MRs (play it once to prove the build; it never blocks the MR).
@@ -414,22 +418,43 @@ scan-gate:
   script:
     - dart tool/osv_gate.dart osv-scanner.json # reads only the artifact: no pub get
 
+# --strict also fails on options Renovate would migrate. The image is the one the `renovate` job uses.
+renovate-config:
+  stage: lint
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+      changes: [renovate.json]
+  image:
+    name: renovate/renovate:44@sha256:05c512c35c764ef6a179e69c3b30567eca254d67f13a0143479fe3c84852c67a
+    entrypoint: ['']
+    pull_policy: if-not-present
+  cache: []
+  script:
+    - renovate-config-validator --strict renovate.json
+
 renovate:
   stage: scan
-  image: renovate/renovate:44@sha256:05c512c35c764ef6a179e69c3b30567eca254d67f13a0143479fe3c84852c67a
+  image:
+    name: renovate/renovate:44@sha256:05c512c35c764ef6a179e69c3b30567eca254d67f13a0143479fe3c84852c67a
+    entrypoint: ['']
+    pull_policy: if-not-present
   rules:
     - if: $CI_PIPELINE_SOURCE == "schedule" && $SCHEDULE == "renovate"
   # Variables scoped to the `renovate` environment reach only this job. `access` records no deployment.
   environment:
     name: renovate
     action: access
-  cache: []
+  cache: # the Flutter it installs for `pub upgrade`, and its package lookups
+    - key: renovate
+      paths:
+        - .ci/renovate/
   variables:
     RENOVATE_PLATFORM: gitlab
     RENOVATE_ENDPOINT: $CI_API_V4_URL
     RENOVATE_REPOSITORIES: $CI_PROJECT_PATH
     RENOVATE_ONBOARDING: 'false'
     RENOVATE_REQUIRE_CONFIG: required
+    RENOVATE_CACHE_DIR: $CI_PROJECT_DIR/.ci/renovate
     LOG_LEVEL: info
   script:
     - '[ -n "$RENOVATE_TOKEN" ] || { echo "RENOVATE_TOKEN is not set (protected, environment scope renovate)"; exit 1; }'
@@ -450,3 +475,6 @@ renovate:
       [ "$(cat renovate.rc)" = 0 ] || { echo "renovate exited $(cat renovate.rc)"; exit 1; }
       ! grep -Eq 'Temporary error|"result": "[a-z-]*error"|"exitCode": [1-9]' renovate.log \
         || { echo "renovate did not complete its repository (see the log above)"; exit 1; }
+      # Other outcomes (disabled-no-config, blocked, ...) aren't errors to Renovate, but nothing was updated either.
+      grep -q '"result": "done"' renovate.log \
+        || { echo "renovate did not finish its repository with result done (see the log above)"; exit 1; }

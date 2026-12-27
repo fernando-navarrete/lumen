@@ -98,7 +98,10 @@ any vulnerability left while only reporting RUSTSEC informational advisories. A 
 schedule with `SCHEDULE=scan` runs just those three. A second schedule with `SCHEDULE=renovate` runs
 only the `renovate` job, which opens one grouped minor/patch dependency MR per `renovate.json`
 (managers `pub` and `gitlabci`; `gogdl_flutter`, the CI image tag and `.fvmrc` are bumped by hand
-together, majors are off, 7-day release wait). `SECURITY.md` has the dependency rules. The header of
+together, majors are off, 7-day release wait). It runs as the `renovate-bot` user shared with
+`gogdl-lib` and `gogdl_flutter` (the `gogdl` group's `RENOVATE_TOKEN`), and its pipeline schedule
+(Monday 05:00) must stay inside `renovate.json`'s `schedule` window, or it only refreshes the
+Dependency Dashboard. `renovate-config` validates `renovate.json` on MRs that change it. `SECURITY.md` has the dependency rules. The header of
 `.gitlab-ci.yml` describes every job.
 
 Releases: `package` runs `tool/build_appimage.sh` in the CI image (needs its `libsecret-1-dev` and
