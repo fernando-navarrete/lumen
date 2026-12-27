@@ -4,6 +4,16 @@ One `## X.Y.Z` section per tag; the release job publishes the tag's section as t
 Versions before 1.5.0 are described in `devlog/` (one file per minor release, plus
 `v1.0.x-bugfixes.md`).
 
+## 1.6.1
+
+Security update of the bundled GOG library. No change to the app itself.
+
+### Security
+
+* `gogdl_flutter` 1.5.3 (with `gogdl-lib` 1.4.4) updates the Rust crates built into Lumen: `serde_json`
+  1.0.157 (RUSTSEC-2026-0649, RUSTSEC-2026-0650, RUSTSEC-2026-0659) and `url` 2.5.9
+  (RUSTSEC-2026-0592).
+
 ## 1.6.0
 
 Releases on GitHub, and an AppImage that updates itself. No change to the app itself.

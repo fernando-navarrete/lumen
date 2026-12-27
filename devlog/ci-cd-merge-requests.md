@@ -117,3 +117,15 @@ digest gogdl_flutter pins, since Lumen's Rust is the bridge's (`v1.5.0` → 1.98
   infra/ci-images, protected, masked, environment `renovate`) to read the digests.
 - The image is Debian bookworm (glibc 2.36), like the old one, so the AppImage's glibc floor doesn't move.
 - Closes the "CI image isn't digest-pinned" gap.
+
+## Renovate opens MRs on its own (2026-12-26)
+
+- The pipeline schedule ran Thursday 07:30, outside `renovate.json`'s "before 6am on monday", so every run was
+  green but only refreshed the Dependency Dashboard; an MR needed a ticked dashboard box. It now runs Monday
+  05:00 (America/Mexico_City), after `gogdl-lib` (04:00) and `gogdl_flutter` (04:30), which had the same mismatch.
+- All three repositories run as one `renovate-bot` user through the `gogdl` group's `RENOVATE_TOKEN`: no project
+  access token (each creates its own bot user). `GITHUB_COM_TOKEN` is still per project, and is now scoped to the
+  `renovate` environment here too (it had been left at `*`).
+- The `renovate` job matches the siblings' (cache under `.ci/renovate`, `entrypoint`, `pull_policy`) and also
+  requires `"result": "done"`. It keeps its host-scoped git CA, since `pub` fetches the bridge from github.com.
+- `renovate-config` validates `renovate.json`, on MRs that change it only.
